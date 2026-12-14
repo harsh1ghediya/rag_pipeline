@@ -1,0 +1,5 @@
+# Caddy obtains and renews the HTTPS certificate by itself.
+{$DOMAIN} {
+	encode
+	reverse_proxy app:3000
+}

@@ -1,0 +1,64 @@
+# Production stack for a single server: HTTPS proxy, app and database.
+# Only the proxy is reachable from outside. Configured by deploy/.env, which
+# make-env.js creates.
+name: rag
+
+services:
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [app]
+
+  app:
+    build: ..
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      PORT: 3000
+      FRONTEND_ORIGIN: https://${DOMAIN:?}
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: 1
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: rag
+      DB_USER: rag
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rag
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: during first-time setup the server only listens on a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "rag"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  caddy:
+  database:
+  uploads:

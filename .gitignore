@@ -30,3 +30,9 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Uploaded documents
+uploads/
+
+# Local archives
+*.zip

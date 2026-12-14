@@ -1,0 +1,10 @@
+# Only what the Dockerfile needs. In particular, never .env files.
+*
+!package.json
+!package-lock.json
+!scripts/
+!src/
+!client/
+client/node_modules/
+client/dist/
+**/.env*
